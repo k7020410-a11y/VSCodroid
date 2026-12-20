@@ -57,11 +57,12 @@ COMMIT_FILE = REPO_ROOT / "VSCODE_LOC_COMMIT"
 # locale it reads from the request before building the bundle's URL. vscode-loc
 # spells one of its directories differently, hence [PACKS].
 LOCALES = [
-    "cs", "de", "es", "fr", "it", "ja", "ko",
+    "ar", "cs", "de", "es", "fr", "it", "ja", "ko",
     "pl", "pt-br", "ru", "tr", "zh-hans", "zh-hant",
 ]
 
 PACKS = {"pt-br": "pt-BR"}
+LOCAL_ARABIC_SOURCE = REPO_ROOT / "third_party/arabic-vscode/translations/main.i18n.json"
 
 SOURCE = "https://raw.githubusercontent.com/microsoft/vscode-loc/{commit}/i18n/vscode-language-pack-{pack}/translations/main.i18n.json"
 
@@ -141,8 +142,11 @@ def load_source_order() -> tuple[list[str], list[tuple[str, list[str]]]]:
 
 def build(commit: str, locale: str, messages: list[str], keys: list[tuple[str, list[str]]]) -> tuple[list[str], float]:
     """Return the translated array and the share of messages that were translated."""
-    raw = fetch(SOURCE.format(commit=commit, pack=PACKS.get(locale, locale)))
-    contents = json.loads(raw.decode("utf-8"))["contents"]
+    if locale == "ar":
+        contents = json.loads(LOCAL_ARABIC_SOURCE.read_text(encoding="utf-8"))["contents"]
+    else:
+        raw = fetch(SOURCE.format(commit=commit, pack=PACKS.get(locale, locale)))
+        contents = json.loads(raw.decode("utf-8"))["contents"]
 
     out: list[str] = []
     translated = 0
@@ -157,6 +161,10 @@ def build(commit: str, locale: str, messages: list[str], keys: list[tuple[str, l
             else:
                 if BRANDED in english:
                     value = TRADEMARK.sub(BRANDED, value)
+                    if locale == "ar" and BRANDED not in value:
+                        value = re.sub(r"فيجوال\s+ستديو\s+كود|فيجوال\s+ستوديو\s+كود", BRANDED, value)
+                        if BRANDED not in value:
+                            value = f"{value} ({BRANDED})"
                 out.append(value)
                 translated += 1
             index += 1

@@ -62,6 +62,8 @@ internal fun MainActivity.injectBridgeToken() {
         injectMemoryPressureHandler()
         // Enlarge touch targets for phone-sized screens.
         injectTouchTargetCSS()
+        // Mirror the workbench chrome for Arabic without changing code or terminal direction.
+        injectArabicRTL()
         // Keeps the soft keyboard down until the user aims at text
         injectKeyboardGuard()
         // Keeps a context menu open while the keyboard is up, and Escape able to close it
@@ -99,6 +101,44 @@ internal fun MainActivity.injectBridgeToken() {
             client.completeAuthBootstrap(targetView, generation, true)
         }
     }
+}
+
+/**
+ * Applies true bidirectional layout to the Arabic workbench chrome. Monaco's
+ * source editor and xterm are explicitly kept LTR: direction must never alter
+ * code token order, indentation, brackets, prompts, or command input.
+ */
+internal fun MainActivity.injectArabicRTL() {
+    val bundle = EditorLocale.forDevice(applicationContext.assets)
+    if (bundle != "ar") return
+    webView?.evaluateJavascript(
+        """
+        (function() {
+            if (document.getElementById('vscodroid-arabic-rtl')) return;
+            document.documentElement.setAttribute('dir', 'rtl');
+            document.documentElement.setAttribute('lang', 'ar');
+            var s = document.createElement('style');
+            s.id = 'vscodroid-arabic-rtl';
+            s.textContent = [
+                'html, body, .monaco-workbench { direction: rtl !important; }',
+                '.monaco-workbench .part, .monaco-workbench .content, .monaco-workbench .pane-body,',
+                '.monaco-workbench .monaco-list, .monaco-workbench .monaco-tree { direction: rtl; }',
+                '.monaco-editor, .monaco-editor .overflow-guard, .monaco-editor .monaco-scrollable-element,',
+                '.monaco-editor .view-lines, .monaco-editor .view-line, .monaco-editor .margin,',
+                '.monaco-editor .lines-content, .monaco-editor .cursors-layer, .monaco-editor .decorations-layer,',
+                '.terminal, .xterm, .xterm-viewport, .xterm-screen, .xterm-rows, .xterm-helper-textarea { direction: ltr !important; }',
+                '.monaco-editor .view-lines, .monaco-editor .view-line, .xterm-rows { text-align: left !important; }',
+                '.monaco-workbench .quick-input-widget, .monaco-workbench .suggest-widget, .monaco-workbench .monaco-hover,',
+                '.monaco-workbench .context-view, .monaco-workbench .monaco-dialog-box { direction: rtl; }',
+                '.monaco-workbench input, .monaco-workbench textarea { direction: rtl; text-align: right; }',
+                '.monaco-editor textarea, .terminal textarea, .xterm-helper-textarea { direction: ltr !important; text-align: left !important; }',
+                '.monaco-workbench .keybinding, .monaco-workbench .codicon, .monaco-workbench .monaco-highlighted-label .highlight { direction: ltr; }'
+            ].join('\\n');
+            document.head.appendChild(s);
+        })();
+        """.trimIndent(),
+        null
+    )
 }
 
 /**
