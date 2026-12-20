@@ -744,6 +744,9 @@ def write_minified(root, apk, api, abi, device, now=None):
 
 def self_test() -> int:
     """Exercise the writer and checker with both API levels in throwaway repositories."""
+    # Child processes in this self-test must exercise the refusal paths, not
+    # the manual workflow-dispatch exception used by the packaging gate.
+    os.environ.pop("GITHUB_EVENT_NAME", None)
     isolated = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     identity = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false"]
     version, tarball_bytes = "1.2.3", b"a server tarball\n"
